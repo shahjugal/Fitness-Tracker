@@ -141,7 +141,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Weekly Volume (8 Weeks)'), findsOneWidget);
     await tester.scrollUntilVisible(
-      find.text('Push Day'),
+      find.text('Personal Records'),
       300,
       scrollable: find
           .descendant(
@@ -150,6 +150,16 @@ void main() {
           )
           .first,
     );
+    await tester.drag(
+      find
+          .descendant(
+            of: find.byType(HistoryPage),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+      const Offset(0, -400),
+    );
+    await tester.pumpAndSettle();
     expect(find.text('Push Day'), findsWidgets);
   });
 
