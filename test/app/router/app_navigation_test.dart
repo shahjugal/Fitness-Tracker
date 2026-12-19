@@ -3,6 +3,7 @@ import 'package:fitness_tracker/app/config/app_config.dart';
 import 'package:fitness_tracker/app/di/injection.dart';
 import 'package:fitness_tracker/app/theme/cubit/theme_cubit.dart';
 import 'package:fitness_tracker/core/constants/test_keys.dart';
+import 'package:fitness_tracker/features/history/presentation/pages/history_page.dart';
 import 'package:fitness_tracker/features/settings/presentation/cubit/settings_cubit.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -56,6 +57,16 @@ void main() {
     await tester.tap(find.byKey(TestKeys.navHistory));
     await tester.pumpAndSettle();
     expect(find.text('Weekly Volume (8 Weeks)'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Personal Records'),
+      300,
+      scrollable: find
+          .descendant(
+            of: find.byType(HistoryPage),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
     expect(find.text('Personal Records'), findsOneWidget);
     expect(
       tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
@@ -129,6 +140,16 @@ void main() {
     await tester.tap(find.byKey(TestKeys.navHistory));
     await tester.pumpAndSettle();
     expect(find.text('Weekly Volume (8 Weeks)'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Push Day'),
+      300,
+      scrollable: find
+          .descendant(
+            of: find.byType(HistoryPage),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
     expect(find.text('Push Day'), findsWidgets);
   });
 

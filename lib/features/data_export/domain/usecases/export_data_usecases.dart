@@ -4,8 +4,11 @@ import 'package:fitness_tracker/core/utils/result.dart';
 import 'package:fitness_tracker/core/utils/typedefs.dart';
 import 'package:fitness_tracker/features/body_measurements/domain/repositories/body_measurements_repository.dart';
 import 'package:fitness_tracker/features/data_export/domain/services/export_share_service.dart';
+import 'package:fitness_tracker/features/data_export/domain/services/json_backup_codec.dart';
 import 'package:fitness_tracker/features/data_export/domain/services/workout_csv_formatter.dart';
 import 'package:fitness_tracker/features/data_export/domain/services/workout_csv_parser.dart';
+import 'package:fitness_tracker/features/exercises/domain/repositories/exercises_repository.dart';
+import 'package:fitness_tracker/features/routines/domain/repositories/routines_repository.dart';
 import 'package:fitness_tracker/features/settings/domain/entities/user_preferences_entity.dart';
 import 'package:fitness_tracker/features/workout_log/domain/repositories/workout_log_repository.dart';
 import 'package:injectable/injectable.dart';
@@ -94,6 +97,90 @@ class ImportWorkoutsCsvUseCase implements UseCase<int, String> {
       return await _workoutLogRepository.importWorkouts(parsed.workouts);
     } on FormatException catch (e) {
       return Result.failure(ValidationFailure(message: e.message));
+    }
+  }
+}
+
+@injectable
+class BuildJsonBackupUseCase implements NoParamsUseCase<String> {
+  const BuildJsonBackupUseCase(
+    this._exercises,
+    this._routines,
+    this._workouts,
+    this._measurements,
+  );
+
+  final ExercisesRepository _exercises;
+  final RoutinesRepository _routines;
+  final WorkoutLogRepository _workouts;
+  final BodyMeasurementsRepository _measurements;
+
+  @override
+  ResultFuture<String> call() async {
+    final exRes = await _exercises.getExercises();
+    final rtRes = await _routines.getRoutines();
+    final fdRes = await _routines.watchFolders().first;
+    final wkRes = await _workouts.getHistory();
+    final bmRes = await _measurements.getMeasurements();
+    final custom = (exRes.valueOrNull ?? const [])
+        .where((e) => e.isCustom)
+        .toList();
+    final encoded = JsonBackupCodec.encode(
+      FullBackupData(
+        customExercises: custom,
+        folders: fdRes.valueOrNull ?? const [],
+        routines: rtRes.valueOrNull ?? const [],
+        workouts: wkRes.valueOrNull ?? const [],
+        measurements: bmRes.valueOrNull ?? const [],
+      ),
+    );
+    return Result.success(encoded);
+  }
+}
+
+@injectable
+class RestoreJsonBackupUseCase implements UseCase<int, String> {
+  const RestoreJsonBackupUseCase(
+    this._exercises,
+    this._routines,
+    this._workouts,
+    this._measurements,
+  );
+
+  final ExercisesRepository _exercises;
+  final RoutinesRepository _routines;
+  final WorkoutLogRepository _workouts;
+  final BodyMeasurementsRepository _measurements;
+
+  @override
+  ResultFuture<int> call(String params) async {
+    try {
+      final data = JsonBackupCodec.decode(params);
+      for (final ex in data.customExercises) {
+        await _exercises.createExercise(ex);
+      }
+      for (final folder in data.folders) {
+        await _routines.saveFolder(folder);
+      }
+      for (final r in data.routines) {
+        await _routines.saveRoutine(r);
+      }
+      if (data.workouts.isNotEmpty) {
+        await _workouts.importWorkouts(data.workouts);
+      }
+      for (final m in data.measurements) {
+        await _measurements.saveMeasurement(m);
+      }
+      return Result.success(
+        data.customExercises.length +
+            data.routines.length +
+            data.workouts.length +
+            data.measurements.length,
+      );
+    } on FormatException catch (e) {
+      return Result.failure(ValidationFailure(message: e.message));
+    } on Object catch (e) {
+      return Result.failure(UnexpectedFailure(message: 'Restore failed: $e'));
     }
   }
 }

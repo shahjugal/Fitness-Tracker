@@ -123,6 +123,39 @@ class ExercisesPage extends StatelessWidget {
                   ],
                 ),
               ),
+              SizedBox(height: spacing.xs),
+              SizedBox(
+                height: 40,
+                child: ListView(
+                  scrollDirection: Axis.horizontal,
+                  padding: EdgeInsets.symmetric(horizontal: spacing.md),
+                  children: [
+                    Padding(
+                      padding: EdgeInsets.only(right: spacing.sm),
+                      child: FilterChip(
+                        visualDensity: VisualDensity.compact,
+                        label: const Text('Any Gear'),
+                        selected: state.selectedEquipment == null,
+                        onSelected: (_) => context.read<ExercisesBloc>().add(
+                              const ExercisesEvent.equipmentFilterChanged(null),
+                            ),
+                      ),
+                    ),
+                    for (final eq in EquipmentType.values)
+                      Padding(
+                        padding: EdgeInsets.only(right: spacing.sm),
+                        child: FilterChip(
+                          visualDensity: VisualDensity.compact,
+                          label: Text(eq.displayName),
+                          selected: state.selectedEquipment == eq,
+                          onSelected: (_) => context.read<ExercisesBloc>().add(
+                                ExercisesEvent.equipmentFilterChanged(eq),
+                              ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
               SizedBox(height: spacing.sm),
               Expanded(
                 child: switch (state.status) {

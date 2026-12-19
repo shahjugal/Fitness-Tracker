@@ -47,6 +47,15 @@ class CreateExerciseUseCase
 }
 
 @injectable
+class UpdateExerciseUseCase implements UseCase<void, ExerciseEntity> {
+  const UpdateExerciseUseCase(this._repository);
+  final ExercisesRepository _repository;
+
+  @override
+  ResultVoid call(ExerciseEntity params) => _repository.updateExercise(params);
+}
+
+@injectable
 class DeleteExerciseUseCase implements UseCase<void, ExerciseId> {
   const DeleteExerciseUseCase(this._repository);
   final ExercisesRepository _repository;

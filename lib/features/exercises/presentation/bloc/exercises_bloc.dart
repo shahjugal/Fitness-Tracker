@@ -20,7 +20,10 @@ sealed class ExercisesEvent with _$ExercisesEvent {
   const factory ExercisesEvent.searchChanged(String query) = _SearchChanged;
   const factory ExercisesEvent.muscleFilterChanged(MuscleGroup? muscle) =
       _MuscleFilterChanged;
+  const factory ExercisesEvent.equipmentFilterChanged(EquipmentType? equipment) =
+      _EquipmentFilterChanged;
   const factory ExercisesEvent.created(ExerciseEntity exercise) = _Created;
+  const factory ExercisesEvent.updated(ExerciseEntity exercise) = _Updated;
   const factory ExercisesEvent.deleted(ExerciseEntity exercise) = _Deleted;
   const factory ExercisesEvent.undoRequested() = _UndoRequested;
 }
@@ -32,6 +35,7 @@ abstract class ExercisesState with _$ExercisesState {
     @Default(<ExerciseEntity>[]) List<ExerciseEntity> allExercises,
     @Default('') String searchQuery,
     MuscleGroup? selectedMuscle,
+    EquipmentType? selectedEquipment,
     Failure? failure,
     String? deletedExerciseName,
   }) = _ExercisesState;
@@ -42,6 +46,9 @@ abstract class ExercisesState with _$ExercisesState {
     final q = searchQuery.trim().toLowerCase();
     return allExercises.where((e) {
       if (selectedMuscle != null && e.primaryMuscle != selectedMuscle) {
+        return false;
+      }
+      if (selectedEquipment != null && e.equipment != selectedEquipment) {
         return false;
       }
       if (q.isEmpty) return true;
@@ -57,19 +64,25 @@ class ExercisesBloc extends Bloc<ExercisesEvent, ExercisesState> {
   ExercisesBloc(
     this._watchExercises,
     this._createExercise,
+    this._updateExercise,
     this._deleteExercise,
     this._restoreExercise,
   ) : super(const ExercisesState()) {
     on<_Started>(_onStarted);
     on<_SearchChanged>(_onSearchChanged);
     on<_MuscleFilterChanged>(_onMuscleChanged);
+    on<_EquipmentFilterChanged>(
+      (event, emit) => emit(state.copyWith(selectedEquipment: event.equipment)),
+    );
     on<_Created>(_onCreated);
+    on<_Updated>(_onUpdated);
     on<_Deleted>(_onDeleted);
     on<_UndoRequested>(_onUndo);
   }
 
   final WatchExercisesUseCase _watchExercises;
   final CreateExerciseUseCase _createExercise;
+  final UpdateExerciseUseCase _updateExercise;
   final DeleteExerciseUseCase _deleteExercise;
   final RestoreExerciseUseCase _restoreExercise;
   final CommandHistory _history = CommandHistory();
@@ -108,6 +121,13 @@ class ExercisesBloc extends Bloc<ExercisesEvent, ExercisesState> {
 
   Future<void> _onCreated(_Created event, Emitter<ExercisesState> emit) async {
     final result = await _createExercise(event.exercise);
+    if (result case Err(:final failure)) {
+      emit(state.copyWith(failure: failure));
+    }
+  }
+
+  Future<void> _onUpdated(_Updated event, Emitter<ExercisesState> emit) async {
+    final result = await _updateExercise(event.exercise);
     if (result case Err(:final failure)) {
       emit(state.copyWith(failure: failure));
     }

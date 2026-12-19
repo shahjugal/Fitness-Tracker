@@ -5,7 +5,11 @@ import 'package:fitness_tracker/core/widgets/app_error_state.dart';
 import 'package:fitness_tracker/core/widgets/app_loading_indicator.dart';
 import 'package:fitness_tracker/core/widgets/semantic_box.dart';
 import 'package:fitness_tracker/core/widgets/simple_bar_chart.dart';
+import 'package:fitness_tracker/features/exercises/presentation/bloc/exercises_bloc.dart';
+import 'package:fitness_tracker/features/history/domain/services/analytics_calculator.dart';
 import 'package:fitness_tracker/features/history/presentation/bloc/history_bloc.dart';
+import 'package:fitness_tracker/features/history/presentation/widgets/consistency_calendar_card.dart';
+import 'package:fitness_tracker/features/history/presentation/widgets/muscle_breakdown_card.dart';
 import 'package:fitness_tracker/features/settings/presentation/cubit/settings_cubit.dart';
 import 'package:fitness_tracker/features/workout_log/domain/entities/workout_session_entity.dart';
 import 'package:fitness_tracker/features/workout_log/domain/services/workout_stats_calculator.dart';
@@ -73,9 +77,20 @@ class HistoryPage extends StatelessWidget {
                   message: l10n.noWorkoutsMessage,
                 );
               }
+              final now = DateTime.now().toUtc();
               final buckets = WorkoutStatsCalculator.weeklyVolumeBuckets(
                 state.workouts,
-                referenceDate: DateTime.now().toUtc(),
+                referenceDate: now,
+              );
+              final streaks = AnalyticsCalculator.computeStreaks(
+                state.workouts,
+                referenceDate: now,
+              );
+              final catalog = context.watch<ExercisesBloc>().state.allExercises;
+              final muscleSets = AnalyticsCalculator.weeklyMuscleSets(
+                history: state.workouts,
+                catalog: catalog,
+                referenceDate: now,
               );
               final totalVolume = state.workouts.fold<double>(
                 0,
@@ -131,6 +146,10 @@ class HistoryPage extends StatelessWidget {
                       ),
                     ),
                   ),
+                  SizedBox(height: spacing.md),
+                  ConsistencyCalendarCard(stats: streaks),
+                  SizedBox(height: spacing.md),
+                  MuscleBreakdownCard(setsByMuscle: muscleSets),
                   if (prs.isNotEmpty) ...[
                     SizedBox(height: spacing.md),
                     Text(

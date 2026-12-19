@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:fitness_tracker/core/notifications/rest_timer_notification_service.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:injectable/injectable.dart';
@@ -23,8 +24,9 @@ final class RestTimerState {
 
 @injectable
 class RestTimerCubit extends Cubit<RestTimerState> {
-  RestTimerCubit() : super(const RestTimerState());
+  RestTimerCubit([this._notifications]) : super(const RestTimerState());
 
+  final RestTimerNotificationService? _notifications;
   Timer? _timer;
 
   void start(int seconds) {
@@ -45,6 +47,7 @@ class RestTimerCubit extends Cubit<RestTimerState> {
       if (next <= 0) {
         _timer?.cancel();
         emit(const RestTimerState());
+        unawaited(_notifications?.notifyRestFinished());
       } else {
         emit(
           RestTimerState(
@@ -76,6 +79,7 @@ class RestTimerCubit extends Cubit<RestTimerState> {
   void skip() {
     _timer?.cancel();
     emit(const RestTimerState());
+    unawaited(_notifications?.cancelAll());
   }
 
   @override

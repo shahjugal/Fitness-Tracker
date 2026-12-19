@@ -10,6 +10,7 @@ void main() {
   ExercisesBloc createBloc(ExercisesLocalRepository repo) => ExercisesBloc(
         WatchExercisesUseCase(repo),
         CreateExerciseUseCase(repo),
+        UpdateExerciseUseCase(repo),
         DeleteExerciseUseCase(repo),
         RestoreExerciseUseCase(repo),
       );

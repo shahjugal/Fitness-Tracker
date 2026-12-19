@@ -23,15 +23,13 @@ class ExercisesRepositoryImpl implements ExercisesRepository {
 
   Future<void> _ensureSeeded() async {
     if (_seeded) return;
-    final count = await _db.exercisesTable.count().getSingle();
-    if (count == 0) {
-      await _db.batch((batch) {
-        batch.insertAllOnConflictUpdate(
-          _db.exercisesTable,
-          ExerciseSeedCatalog.defaults.map(_toCompanion).toList(),
-        );
-      });
-    }
+    await _db.batch((batch) {
+      batch.insertAll(
+        _db.exercisesTable,
+        ExerciseSeedCatalog.defaults.map(_toCompanion).toList(),
+        mode: InsertMode.insertOrIgnore,
+      );
+    });
     _seeded = true;
   }
 

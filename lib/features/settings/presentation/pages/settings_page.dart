@@ -101,6 +101,66 @@ class SettingsPage extends StatelessWidget {
     }
   }
 
+  Future<void> _showRestoreJsonSheet(BuildContext context) async {
+    final controller = TextEditingController();
+    final restored = await showModalBottomSheet<int>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (sheetContext) {
+        final bottomInset = MediaQuery.viewInsetsOf(sheetContext).bottom;
+        return Padding(
+          padding: EdgeInsets.fromLTRB(16, 20, 16, 16 + bottomInset),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Restore JSON Backup',
+                style: sheetContext.textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: controller,
+                maxLines: 8,
+                decoration: const InputDecoration(
+                  hintText: '{"schema_version": 1, ...}',
+                ),
+              ),
+              const SizedBox(height: 12),
+              FilledButton.icon(
+                onPressed: () async {
+                  final res = await getIt<RestoreJsonBackupUseCase>()(
+                    controller.text,
+                  );
+                  if (!sheetContext.mounted) return;
+                  switch (res) {
+                    case Success(:final value):
+                      Navigator.of(sheetContext).pop(value);
+                    case Err(:final failure):
+                      ScaffoldMessenger.of(sheetContext).showSnackBar(
+                        SnackBar(content: Text(failure.message)),
+                      );
+                  }
+                },
+                icon: const Icon(Icons.restore_rounded),
+                label: const Text('Restore'),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+    controller.dispose();
+    if (restored != null && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Restored $restored record(s).')),
+      );
+    }
+  }
+
   Future<void> _showImportCsvSheet(BuildContext context) async {
     final controller = TextEditingController();
     final imported = await showModalBottomSheet<int>(
@@ -445,6 +505,31 @@ class SettingsPage extends StatelessWidget {
                   subtitle: const Text('Paste Hevy-compatible CSV export'),
                   trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: () => unawaited(_showImportCsvSheet(context)),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.backup_outlined),
+                  title: const Text('Full JSON Backup'),
+                  subtitle: const Text('Preview & copy full local backup'),
+                  trailing: const Icon(Icons.visibility_outlined),
+                  onTap: () async {
+                    final res = await getIt<BuildJsonBackupUseCase>()();
+                    if (context.mounted) {
+                      await _previewCsv(
+                        context,
+                        title: 'Full JSON Backup',
+                        result: res,
+                      );
+                    }
+                  },
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.restore_rounded),
+                  title: const Text('Restore JSON Backup'),
+                  subtitle: const Text('Paste exported backup JSON'),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => unawaited(_showRestoreJsonSheet(context)),
                 ),
               ],
             ),

@@ -26,8 +26,13 @@ sealed class ActiveWorkoutEvent with _$ActiveWorkoutEvent {
     RoutineEntity routine,
   ) = _StartFromRoutineRequested;
   const factory ActiveWorkoutEvent.nameChanged(String name) = _NameChanged;
+  const factory ActiveWorkoutEvent.notesChanged(String notes) = _NotesChanged;
   const factory ActiveWorkoutEvent.exerciseAdded(ExerciseEntity exercise) =
       _ExerciseAdded;
+  const factory ActiveWorkoutEvent.exerciseReplaced({
+    required WorkoutExerciseId workoutExerciseId,
+    required ExerciseEntity newExercise,
+  }) = _ExerciseReplaced;
   const factory ActiveWorkoutEvent.exerciseRemoved(
     WorkoutExerciseId workoutExerciseId,
   ) = _ExerciseRemoved;
@@ -93,7 +98,9 @@ class ActiveWorkoutBloc extends Bloc<ActiveWorkoutEvent, ActiveWorkoutState> {
     on<_StartEmptyRequested>(_onStartEmpty);
     on<_StartFromRoutineRequested>(_onStartFromRoutine);
     on<_NameChanged>(_onNameChanged);
+    on<_NotesChanged>(_onNotesChanged);
     on<_ExerciseAdded>(_onExerciseAdded);
+    on<_ExerciseReplaced>(_onExerciseReplaced);
     on<_ExerciseRemoved>(_onExerciseRemoved);
     on<_ExerciseNotesChanged>(_onExerciseNotesChanged);
     on<_SupersetToggled>(_onSupersetToggled);
@@ -259,6 +266,42 @@ class ActiveWorkoutBloc extends Bloc<ActiveWorkoutEvent, ActiveWorkoutState> {
     await _applyCommand(
       label: 'Rename workout',
       nextSession: current.copyWith(name: event.name.trim()),
+      emit: emit,
+    );
+  }
+
+  Future<void> _onNotesChanged(
+    _NotesChanged event,
+    Emitter<ActiveWorkoutState> emit,
+  ) async {
+    final current = state.session;
+    if (current == null) return;
+    await _applyCommand(
+      label: 'Update workout notes',
+      nextSession: current.copyWith(notes: event.notes),
+      emit: emit,
+    );
+  }
+
+  Future<void> _onExerciseReplaced(
+    _ExerciseReplaced event,
+    Emitter<ActiveWorkoutState> emit,
+  ) async {
+    final current = state.session;
+    if (current == null) return;
+    final updated = current.exercises
+        .map(
+          (e) => e.id == event.workoutExerciseId
+              ? e.copyWith(
+                  exerciseId: event.newExercise.id,
+                  exerciseName: event.newExercise.name,
+                )
+              : e,
+        )
+        .toList();
+    await _applyCommand(
+      label: 'Replace with ${event.newExercise.name}',
+      nextSession: current.copyWith(exercises: updated),
       emit: emit,
     );
   }

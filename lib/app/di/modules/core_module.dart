@@ -2,6 +2,8 @@ import 'package:dio/dio.dart';
 import 'package:fitness_tracker/app/config/app_config.dart';
 import 'package:fitness_tracker/core/logging/app_logger.dart';
 import 'package:fitness_tracker/core/network/header_interceptor.dart';
+import 'package:fitness_tracker/core/notifications/rest_timer_notification_factory.dart';
+import 'package:fitness_tracker/core/notifications/rest_timer_notification_service.dart';
 import 'package:fitness_tracker/core/storage/database/app_database.dart';
 import 'package:fitness_tracker/core/storage/in_memory_preferences_service.dart';
 import 'package:fitness_tracker/core/storage/preferences_service.dart';
@@ -38,6 +40,10 @@ abstract class CoreModule {
 
   @lazySingleton
   ExportShareService get exportShareService => createExportShareService();
+
+  @lazySingleton
+  RestTimerNotificationService get restTimerNotifications =>
+      createRestTimerNotificationService();
 
   @LazySingleton(env: ['dev', 'staging', 'prod', 'rest'])
   AppDatabase get appDatabase => AppDatabase();

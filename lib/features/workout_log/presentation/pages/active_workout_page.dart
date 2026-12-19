@@ -76,6 +76,37 @@ class _ActiveWorkoutPageState extends State<ActiveWorkoutPage> {
     }
   }
 
+  Future<void> _editWorkoutNotes(BuildContext context, String currentNotes) async {
+    final ctrl = TextEditingController(text: currentNotes);
+    final updated = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Workout Notes'),
+        content: TextField(
+          controller: ctrl,
+          maxLines: 3,
+          decoration: const InputDecoration(hintText: 'Session notes...'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(ctrl.text.trim()),
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    ctrl.dispose();
+    if (updated != null && context.mounted) {
+      context
+          .read<ActiveWorkoutBloc>()
+          .add(ActiveWorkoutEvent.notesChanged(updated));
+    }
+  }
+
   Future<void> _confirmDiscard(BuildContext context) async {
     final l10n = context.l10n;
     final confirmed = await showDialog<bool>(
@@ -177,6 +208,12 @@ class _ActiveWorkoutPageState extends State<ActiveWorkoutPage> {
               appBar: AppBar(
                 title: Text(session.name),
                 actions: [
+                  IconButton(
+                    tooltip: 'Workout Notes',
+                    icon: const Icon(Icons.note_alt_outlined),
+                    onPressed: () =>
+                        unawaited(_editWorkoutNotes(context, session.notes)),
+                  ),
                   IconButton(
                     tooltip: 'Calculators',
                     icon: const Icon(Icons.calculate_outlined),
@@ -281,6 +318,10 @@ class _ActiveWorkoutPageState extends State<ActiveWorkoutPage> {
                                 history: context.watch<HistoryBloc>().state.workouts,
                                 exerciseId: exercise.exerciseId.value,
                               ),
+                              personalRecord: context
+                                  .watch<HistoryBloc>()
+                                  .state
+                                  .personalRecords[exercise.exerciseId],
                               unit: prefs.weightUnit,
                               showRpe: showRpe,
                             ),
@@ -357,14 +398,33 @@ class _ActiveExerciseCard extends StatelessWidget {
   const _ActiveExerciseCard({
     required this.exercise,
     required this.previousSets,
+    required this.personalRecord,
     required this.unit,
     required this.showRpe,
   });
 
   final WorkoutExerciseEntity exercise;
   final List<WorkoutSetEntity> previousSets;
+  final ExercisePersonalRecord? personalRecord;
   final WeightUnit unit;
   final bool showRpe;
+
+  Future<void> _replaceExercise(BuildContext context) async {
+    final picked = await showModalBottomSheet<ExerciseEntity>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => const _ExercisePickerSheet(),
+    );
+    if (picked != null && context.mounted) {
+      context.read<ActiveWorkoutBloc>().add(
+            ActiveWorkoutEvent.exerciseReplaced(
+              workoutExerciseId: exercise.id,
+              newExercise: picked,
+            ),
+          );
+    }
+  }
 
   Future<void> _editNotes(BuildContext context) async {
     final ctrl = TextEditingController(text: exercise.notes);
@@ -479,6 +539,8 @@ class _ActiveExerciseCard extends StatelessWidget {
                               );
                         case 'calc':
                           unawaited(_openCalculators(context));
+                        case 'replace':
+                          unawaited(_replaceExercise(context));
                         case 'notes':
                           unawaited(_editNotes(context));
                         case 'remove':
@@ -493,6 +555,10 @@ class _ActiveExerciseCard extends StatelessWidget {
                         child: Text(
                           isSuperset ? 'Unlink Superset' : 'Link Superset',
                         ),
+                      ),
+                      const PopupMenuItem(
+                        value: 'replace',
+                        child: Text('Replace Exercise'),
                       ),
                       const PopupMenuItem(
                         value: 'calc',
@@ -582,6 +648,7 @@ class _ActiveExerciseCard extends StatelessWidget {
                   workoutExerciseId: exercise.id,
                   set: exercise.sets[i],
                   previousSet: i < previousSets.length ? previousSets[i] : null,
+                  personalRecord: personalRecord,
                   unit: unit,
                   showRpe: showRpe,
                 ),
@@ -616,6 +683,7 @@ class _WorkoutSetRow extends StatelessWidget {
     required this.workoutExerciseId,
     required this.set,
     required this.previousSet,
+    required this.personalRecord,
     required this.unit,
     required this.showRpe,
   });
@@ -624,8 +692,22 @@ class _WorkoutSetRow extends StatelessWidget {
   final WorkoutExerciseId workoutExerciseId;
   final WorkoutSetEntity set;
   final WorkoutSetEntity? previousSet;
+  final ExercisePersonalRecord? personalRecord;
   final WeightUnit unit;
   final bool showRpe;
+
+  bool get _isPr {
+    if (!set.isCompleted || set.setType == WorkoutSetType.warmup) return false;
+    final pr = personalRecord;
+    final w = set.weightKg ?? 0;
+    final r = set.reps ?? 0;
+    if (pr == null || w <= 0 || r <= 0) return false;
+    final e1rm = WorkoutStatsCalculator.estimatedOneRepMaxKg(
+      weightKg: w,
+      reps: r,
+    );
+    return w > pr.maxWeightKg || e1rm > pr.estimatedOneRepMaxKg;
+  }
 
   Color _typeColor(BuildContext context) => switch (set.setType) {
         WorkoutSetType.warmup => context.colors.setWarmup,
@@ -789,12 +871,16 @@ class _WorkoutSetRow extends StatelessWidget {
               child: IconButton(
                 key: TestKeys.setComplete(set.id.value),
                 icon: Icon(
-                  set.isCompleted
-                      ? Icons.check_circle_rounded
-                      : Icons.check_circle_outline_rounded,
-                  color: set.isCompleted
-                      ? context.colors.success
-                      : context.colors.textMuted,
+                  _isPr
+                      ? Icons.emoji_events_rounded
+                      : set.isCompleted
+                          ? Icons.check_circle_rounded
+                          : Icons.check_circle_outline_rounded,
+                  color: _isPr
+                      ? context.colors.prBadge
+                      : set.isCompleted
+                          ? context.colors.success
+                          : context.colors.textMuted,
                 ),
                 onPressed: () => context.read<ActiveWorkoutBloc>().add(
                       ActiveWorkoutEvent.setCompletionToggled(
