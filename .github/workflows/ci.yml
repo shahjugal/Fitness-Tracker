@@ -1,0 +1,28 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  tier0-analyze-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.50.3"
+          channel: stable
+      - run: flutter pub get
+      - run: flutter gen-l10n
+      - run: dart run build_runner build --delete-conflicting-outputs
+      - run: flutter analyze --fatal-infos --fatal-warnings
+      - run: flutter test --coverage
+      - name: Enforce zero raw colors/isDark in features
+        run: |
+          if grep -rnE "Color\(0x|Colors\.|Brightness\.dark|palettes/" lib/features/; then
+            echo "Theme token violation in lib/features/"
+            exit 1
+          fi

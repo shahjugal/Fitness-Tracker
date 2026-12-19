@@ -1,0 +1,28 @@
+appId: com.fitnesstracker.fitness_tracker
+tags:
+  - smoke
+  - rc
+---
+# Option D black-box RC APK smoke flow using Semantics(identifier:).
+- launchApp
+- assertVisible:
+    id: "btn_start_empty_workout"
+- tapOn:
+    id: "btn_start_routine_routine_push"
+- assertVisible:
+    id: "btn_active_finish_workout"
+- tapOn:
+    id: "btn_active_finish_workout"
+- tapOn:
+    id: "nav_history"
+- assertVisible:
+    id: "nav_history"
+- tapOn:
+    id: "nav_exercises"
+- tapOn:
+    id: "input_exercise_search"
+- inputText: "Bench"
+- tapOn:
+    id: "nav_body"
+- assertVisible:
+    id: "btn_add_measurement"
